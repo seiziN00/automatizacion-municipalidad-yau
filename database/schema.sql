@@ -1,7 +1,7 @@
 -- Instalación inicial para MySQL 8.0.16+ (CHECK aplicados).
 -- Ejecutar una vez sobre una base vacía. Las fechas DATETIME se guardan en UTC.
 CREATE DATABASE IF NOT EXISTS municipalidad_yau
-  CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+  CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE municipalidad_yau;
 
 CREATE TABLE usuarios (
