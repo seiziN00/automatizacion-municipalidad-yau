@@ -36,7 +36,7 @@ El modelo separa catálogos, relaciones e historiales. Por ejemplo, el área act
 
 ## Integración con React, Express y Python
 
-1. **React + Vite.** El portal ciudadano envía el PDF y los datos del trámite a la API. El panel del personal consulta el expediente y muestra el tipo de documento sugerido y la prioridad sugerida.
+1. **React (Create React App).** El portal ciudadano envía el PDF y los datos del trámite a la API. El panel del personal consulta el expediente y muestra el tipo de documento sugerido y la prioridad sugerida.
 2. **Express.** La API autentica al usuario, valida el acceso al expediente, guarda el archivo en almacenamiento privado y registra su referencia en MySQL. Delega el análisis a un servicio interno de Python y escribe los resultados.
 3. **Python.** PyMuPDF extrae el texto de las páginas. Si el documento escaneado carece de texto extraíble, se recurre a OCR. Un clasificador NLP puede sugerir el tipo de documento a partir del texto. El modelo de prioridad evalúa el expediente con sus propios datos, como el tipo de trámite y el plazo restante cuando su cálculo esté validado.
 

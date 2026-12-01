@@ -1,5 +1,12 @@
 import React from "react";
-import { FileText, Clock, Timer, AlertTriangle, SearchCheck, Hourglass } from "lucide-react";
+import { FileText, Clock, Timer, AlertTriangle, SearchCheck, Hourglass, Download, Printer } from "lucide-react";
+import { descargarCSV } from "../utils/exportar";
+
+const COLUMNAS_CUELLOS_CSV = [
+  { titulo: "Área", valor: (a) => a.area },
+  { titulo: "Pendientes", valor: (a) => a.pendientes },
+  { titulo: "Vencidos", valor: (a) => a.vencidos }
+];
 import PageHeader from "../components/common/PageHeader";
 import Stat from "../components/common/Stat";
 import DataTable from "../components/common/DataTable";
@@ -28,7 +35,16 @@ function ReportesPage() {
   return (
     <>
       <PageHeader titulo="Reportes estadísticos" descripcion="Indicadores de gestión y cuellos de botella por área.">
-        <button className="secondary-btn" onClick={recargar} disabled={cargando}>Actualizar</button>
+        <div className="row no-print">
+          <button className="secondary-btn icon-text" disabled={!data}
+            onClick={() => descargarCSV("cuellos-de-botella", COLUMNAS_CUELLOS_CSV, e.cuellosDeBotella || [])}>
+            <Download size={16} /> CSV
+          </button>
+          <button className="secondary-btn icon-text" disabled={!data} onClick={() => window.print()}>
+            <Printer size={16} /> Imprimir / PDF
+          </button>
+          <button className="secondary-btn" onClick={recargar} disabled={cargando}>Actualizar</button>
+        </div>
       </PageHeader>
 
       {error && <div className="callout warn">{error}</div>}

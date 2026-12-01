@@ -1,0 +1,61 @@
+import React from "react";
+import { render, screen, fireEvent } from "@testing-library/react";
+import DataTable from "./common/DataTable";
+import StatusBadge from "./common/StatusBadge";
+import PriorityBadge from "./common/PriorityBadge";
+import TramiteForm from "./tramites/TramiteForm";
+import { ToastProvider } from "../context/ToastContext";
+
+const columnas = [{ titulo: "NOMBRE", render: (f) => f.nombre }];
+
+test("DataTable muestra mensaje vacío", () => {
+  render(<DataTable columnas={columnas} filas={[]} vacio="Nada aquí" />);
+  expect(screen.getByText("Nada aquí")).toBeInTheDocument();
+});
+
+test("DataTable invoca onFilaClick con clic y Enter", () => {
+  const onClick = jest.fn();
+  render(<DataTable columnas={columnas} filas={[{ id: 1, nombre: "Ana" }]} onFilaClick={onClick} />);
+  const fila = screen.getByText("Ana").closest("tr");
+  fireEvent.click(fila);
+  fireEvent.keyDown(fila, { key: "Enter" });
+  expect(onClick).toHaveBeenCalledTimes(2);
+});
+
+test("StatusBadge expone el código para el color", () => {
+  render(<StatusBadge codigo="rechazado">Rechazado</StatusBadge>);
+  expect(screen.getByText("Rechazado")).toHaveAttribute("data-estado", "rechazado");
+});
+
+test("PriorityBadge muestra nivel y puntaje", () => {
+  render(<PriorityBadge nivel="alta" puntaje={85} />);
+  expect(screen.getByText(/Alta/)).toHaveAttribute("data-nivel", "alta");
+  expect(screen.getByText("85")).toBeInTheDocument();
+});
+
+test("TramiteForm exige PDF o descripción sin llamar al backend", () => {
+  const onRegistrar = jest.fn();
+  render(
+    <ToastProvider>
+      <TramiteForm onRegistrar={onRegistrar} onCancelar={() => {}} />
+    </ToastProvider>
+  );
+  fireEvent.change(screen.getByLabelText("Nombre del ciudadano"), { target: { value: "Ana" } });
+  fireEvent.change(screen.getByLabelText("DNI"), { target: { value: "12345678" } });
+  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.submit(screen.getByRole("button", { name: "Guardar trámite" }).closest("form"));
+
+  expect(screen.getByRole("alert")).toHaveTextContent("Adjunte un PDF o ingrese una descripción");
+  expect(onRegistrar).not.toHaveBeenCalled();
+});
+
+test("TramiteForm filtra caracteres no numéricos del DNI", () => {
+  render(
+    <ToastProvider>
+      <TramiteForm onRegistrar={jest.fn()} onCancelar={() => {}} />
+    </ToastProvider>
+  );
+  const dni = screen.getByLabelText("DNI");
+  fireEvent.change(dni, { target: { value: "12ab34" } });
+  expect(dni).toHaveValue("1234");
+});

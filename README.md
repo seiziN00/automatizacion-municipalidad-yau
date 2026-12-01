@@ -5,7 +5,38 @@ Sistema de gestión de trámites con clasificación automática de documentos PD
 ```
 frontend (React :3000) ──► backend (Express :4000) ──► ml-service (FastAPI + scikit-learn :8000)
                                │  Socket.IO / SMTP (alertas)
-                               └─ data/db.json, uploads/
+                               └─ MySQL (database/schema.sql), uploads/
+```
+
+## frontend (React)
+
+```bash
+cd frontend
+npm install
+npm start            # http://localhost:3000  (REACT_APP_API_URL=http://localhost:4000/api por defecto)
+npm test             # pruebas unitarias (Jest + Testing Library)
+npm run build        # build de producción (servir con fallback SPA: `npx serve -s build`)
+```
+
+| Ruta | Pantalla |
+|---|---|
+| `/` | Dashboard: KPIs, gráficos y trámites que requieren atención |
+| `/tramites` · `/tramites/:id` | Bandeja con filtros en la URL, exportación CSV y panel de detalle (cambio de estado, PDF, corrección ML) |
+| `/ciudadanos` | Solicitantes e historial de trámites (DNI enmascarado) |
+| `/machine-learning` | Estado del servicio, métricas, prueba del clasificador y reentrenamiento |
+| `/notificaciones` | Avisos enviados al ciudadano |
+| `/reportes` | Estadísticas y cuellos de botella (CSV / imprimir a PDF) |
+| `/consulta` | **Portal público** del ciudadano (código + DNI), con actualización en vivo |
+
+Estructura de `frontend/src`:
+
+```
+api/         cliente HTTP y Socket.IO (un módulo por recurso)
+hooks/       estado de datos: useTramites, useNotificaciones, useRealtime, useAsync
+context/     ToastContext (notificaciones emergentes)
+components/  layout/ · common/ (DataTable, Drawer, badges…) · tramites/ · charts/
+pages/       una página por ruta
+utils/       adaptadores de la API, estadísticas y exportación CSV
 ```
 
 ## ml-service (Python, uv)
@@ -63,9 +94,9 @@ npm run dev
 - Consentimiento explícito obligatorio al registrar.
 - Los datos personales se anonimizan antes de entrar al modelo; el servicio ML no persiste los PDF.
 - Los listados muestran el DNI enmascarado; la consulta pública exige código + DNI.
-- Bitácora de auditoría (`auditoria` en `db.json`) para accesos y cambios de estado.
+- Bitácora de auditoría en MySQL para accesos a archivos, reentrenamientos y cambios de estado.
 - Helmet, CORS restringido, límite de tasa y de tamaño de archivo.
 
 ## Escalabilidad
-`backend/src/db.js` es un repositorio JSON fácil de reemplazar por PostgreSQL. ml-service no tiene estado
+El acceso a datos está aislado en `backend/src/repositories/` (MySQL). ml-service no tiene estado
 (aparte del modelo serializado), así que se pueden levantar varias réplicas detrás de un balanceador.

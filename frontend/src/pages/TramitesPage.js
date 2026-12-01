@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { RUTAS } from "../components/layout/menu";
-import { Plus, RefreshCw, X } from "lucide-react";
+import { Plus, RefreshCw, X, Download } from "lucide-react";
+import { descargarCSV, COLUMNAS_TRAMITES_CSV } from "../utils/exportar";
 import PageHeader from "../components/common/PageHeader";
 import SearchBox from "../components/common/SearchBox";
 import Drawer from "../components/common/Drawer";
@@ -71,6 +72,11 @@ function TramitesPage({ tramites, cargando, onRegistrar, onCambiarEstado, onCorr
     <>
       <PageHeader titulo="Gestión de trámites" descripcion="Ordenados por vencimiento y prioridad. Haga clic en un trámite para ver el detalle.">
         <div className="row">
+          <button className="secondary-btn icon-text" disabled={filtrados.length === 0}
+            onClick={() => descargarCSV("tramites", COLUMNAS_TRAMITES_CSV, filtrados)}
+            title="Exporta los trámites filtrados a CSV (Excel)">
+            <Download size={16} /> Exportar
+          </button>
           <button className="secondary-btn icon-text" onClick={onRecargar} disabled={cargando}>
             <RefreshCw size={16} className={cargando ? "spin" : ""} /> Actualizar
           </button>

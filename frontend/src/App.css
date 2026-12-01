@@ -731,6 +731,15 @@ a.menu-link { text-decoration: none; }
   .live { display: none; }
 }
 
+/* IMPRESIÓN (Reportes → Imprimir / PDF) */
+@media print {
+  .sidebar, .topbar, .no-print, .toast-stack, footer, .mobile-overlay { display: none !important; }
+  body { background: white; }
+  .content { padding: 0; }
+  .panel, .stat-card { box-shadow: none; border: 1px solid #dce3ec; break-inside: avoid; }
+  .dashboard-grid { grid-template-columns: 1fr 1fr; }
+}
+
 /* PIE DE PAGINA */
 
 footer {
