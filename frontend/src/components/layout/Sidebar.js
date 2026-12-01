@@ -1,9 +1,10 @@
 import React from "react";
-import { Building2, X } from "lucide-react";
-import { MENU, PAGINAS } from "./menu";
+import { NavLink } from "react-router-dom";
+import { Building2, X, Search } from "lucide-react";
+import { MENU, RUTAS } from "./menu";
 import Avatar from "../common/Avatar";
 
-function Sidebar({ abierto, paginaActual, noLeidas = 0, onNavegar, onCerrar }) {
+function Sidebar({ abierto, noLeidas = 0, onCerrar }) {
   return (
     <>
       {abierto && <div className="mobile-overlay" onClick={onCerrar} />}
@@ -25,21 +26,26 @@ function Sidebar({ abierto, paginaActual, noLeidas = 0, onNavegar, onCerrar }) {
         <p className="menu-title">MENÚ PRINCIPAL</p>
 
         <nav>
-          {MENU.map(({ nombre, icono: Icon }) => (
-            <button
-              key={nombre}
-              className={`menu-link ${paginaActual === nombre ? "active" : ""}`}
-              aria-current={paginaActual === nombre ? "page" : undefined}
-              onClick={() => onNavegar(nombre)}
+          {MENU.map(({ nombre, ruta, icono: Icon }) => (
+            <NavLink
+              key={ruta}
+              to={ruta}
+              end={ruta === RUTAS.DASHBOARD}
+              className={({ isActive }) => `menu-link ${isActive ? "active" : ""}`}
+              onClick={onCerrar}
             >
               <Icon size={19} />
               {nombre}
-              {nombre === PAGINAS.NOTIFICACIONES && noLeidas > 0 && (
+              {ruta === RUTAS.NOTIFICACIONES && noLeidas > 0 && (
                 <span className="badge-count inline">{noLeidas}</span>
               )}
-            </button>
+            </NavLink>
           ))}
         </nav>
+
+        <a className="menu-link portal-link" href={RUTAS.CONSULTA} target="_blank" rel="noreferrer">
+          <Search size={19} /> Portal de consulta ciudadana
+        </a>
 
         <div className="sidebar-footer">
           <Avatar />

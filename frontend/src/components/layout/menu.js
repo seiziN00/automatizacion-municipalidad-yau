@@ -8,22 +8,31 @@ import {
   Settings
 } from "lucide-react";
 
-export const PAGINAS = {
-  DASHBOARD: "Dashboard",
-  TRAMITES: "Gestión de trámites",
-  CIUDADANOS: "Ciudadanos",
-  ML: "Machine Learning",
-  NOTIFICACIONES: "Notificaciones",
-  REPORTES: "Reportes",
-  CONFIGURACION: "Configuración"
+// Rutas de la aplicación (fuente única para menú, router y títulos).
+export const RUTAS = {
+  DASHBOARD: "/",
+  TRAMITES: "/tramites",
+  CIUDADANOS: "/ciudadanos",
+  ML: "/machine-learning",
+  NOTIFICACIONES: "/notificaciones",
+  REPORTES: "/reportes",
+  CONFIGURACION: "/configuracion",
+  CONSULTA: "/consulta"
 };
 
 export const MENU = [
-  { nombre: PAGINAS.DASHBOARD, icono: LayoutDashboard },
-  { nombre: PAGINAS.TRAMITES, icono: FileText },
-  { nombre: PAGINAS.CIUDADANOS, icono: Users },
-  { nombre: PAGINAS.ML, icono: BrainCircuit },
-  { nombre: PAGINAS.NOTIFICACIONES, icono: Bell },
-  { nombre: PAGINAS.REPORTES, icono: BarChart3 },
-  { nombre: PAGINAS.CONFIGURACION, icono: Settings }
+  { nombre: "Dashboard", ruta: RUTAS.DASHBOARD, icono: LayoutDashboard },
+  { nombre: "Gestión de trámites", ruta: RUTAS.TRAMITES, icono: FileText },
+  { nombre: "Ciudadanos", ruta: RUTAS.CIUDADANOS, icono: Users },
+  { nombre: "Machine Learning", ruta: RUTAS.ML, icono: BrainCircuit },
+  { nombre: "Notificaciones", ruta: RUTAS.NOTIFICACIONES, icono: Bell },
+  { nombre: "Reportes", ruta: RUTAS.REPORTES, icono: BarChart3 },
+  { nombre: "Configuración", ruta: RUTAS.CONFIGURACION, icono: Settings }
 ];
+
+export function tituloDeRuta(pathname) {
+  const item = [...MENU]
+    .sort((a, b) => b.ruta.length - a.ruta.length)
+    .find((m) => (m.ruta === "/" ? pathname === "/" : pathname.startsWith(m.ruta)));
+  return item?.nombre || "Página no encontrada";
+}

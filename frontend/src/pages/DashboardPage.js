@@ -5,7 +5,7 @@ import EstadoChart from "../components/charts/EstadoChart";
 import AreaChart from "../components/charts/AreaChart";
 import TramitesTable from "../components/tramites/TramitesTable";
 
-function DashboardPage({ tramites, estadisticas, cargando, onNuevoTramite, onVerTramites }) {
+function DashboardPage({ tramites, estadisticas, cargando, onNuevoTramite, onVerTramites, onSeleccionar }) {
   const { total, pendientes, finalizados, prioridadAlta, vencidos, revision, porArea } = estadisticas;
   // La lista viene ordenada por urgencia: los primeros son los que requieren atención.
   const urgentes = tramites.filter((t) => !["finalizado", "rechazado"].includes(t.estadoCodigo)).slice(0, 5);
@@ -50,6 +50,7 @@ function DashboardPage({ tramites, estadisticas, cargando, onNuevoTramite, onVer
         <TramitesTable
           tramites={urgentes}
           cargando={cargando}
+          onSeleccionar={onSeleccionar}
           campos={["codigo", "ciudadano", "tramite", "prioridad", "estado"]}
           vacio="No hay trámites pendientes."
         />

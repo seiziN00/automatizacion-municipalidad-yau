@@ -19,6 +19,7 @@ export function aVista(t) {
     id: t.id,
     codigo: t.codigo,
     ciudadano: t.ciudadano?.nombre || "",
+    dniMasked: t.ciudadano?.dni || "",
     tipo: etiqueta(t.categoria),
     categoria: t.categoria,
     area: t.areaDestino,

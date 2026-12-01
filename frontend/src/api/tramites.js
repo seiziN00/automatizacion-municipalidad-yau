@@ -2,6 +2,10 @@ import { request, urlArchivo } from "./client";
 
 export const listarTramites = () => request("/tramites");
 
+// Consulta pública del ciudadano (no requiere sesión).
+export const consultarTramite = (codigo, dni) =>
+  request(`/tramites/consulta?${new URLSearchParams({ codigo, dni })}`);
+
 export const obtenerTramite = (id) => request(`/tramites/${id}`);
 
 export const archivoTramiteUrl = (id) => urlArchivo(`/tramites/${id}/archivo`);

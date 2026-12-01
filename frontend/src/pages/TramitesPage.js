@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { RUTAS } from "../components/layout/menu";
 import { Plus, RefreshCw, X } from "lucide-react";
 import PageHeader from "../components/common/PageHeader";
 import SearchBox from "../components/common/SearchBox";
@@ -9,14 +11,38 @@ import TramiteDetalle from "../components/tramites/TramiteDetalle";
 import ClasificacionResultado from "../components/tramites/ClasificacionResultado";
 import { ESTADOS } from "../constants/tramites";
 
-const FILTROS_VACIOS = { estado: "", prioridad: "", area: "", soloRevision: false };
+const CLAVES_FILTRO = ["q", "estado", "prioridad", "area", "revision"];
 
 function TramitesPage({ tramites, cargando, onRegistrar, onCambiarEstado, onCorregir, onRecargar }) {
-  const [mostrarFormulario, setMostrarFormulario] = useState(false);
+  const navigate = useNavigate();
+  const { id: seleccionado } = useParams();
+  // Los filtros viven en la URL: se pueden compartir y sobreviven a la recarga.
+  const [params, setParams] = useSearchParams();
+  const [mostrarFormulario, setMostrarFormulario] = useState(params.get("nuevo") === "1");
   const [ultimoRegistro, setUltimoRegistro] = useState(null);
-  const [seleccionado, setSeleccionado] = useState(null);
-  const [busqueda, setBusqueda] = useState("");
-  const [filtros, setFiltros] = useState(FILTROS_VACIOS);
+
+  const busqueda = params.get("q") || "";
+  const filtros = {
+    estado: params.get("estado") || "",
+    prioridad: params.get("prioridad") || "",
+    area: params.get("area") || "",
+    soloRevision: params.get("revision") === "1"
+  };
+
+  const setParam = (clave, valor) => {
+    const p = new URLSearchParams(params);
+    if (valor) p.set(clave, valor); else p.delete(clave);
+    p.delete("nuevo");
+    setParams(p, { replace: true });
+  };
+  const setBusqueda = (v) => setParam("q", v);
+  const limpiar = () => {
+    const p = new URLSearchParams(params);
+    CLAVES_FILTRO.forEach((k) => p.delete(k));
+    setParams(p, { replace: true });
+  };
+  const abrir = (id) => navigate({ pathname: `${RUTAS.TRAMITES}/${id}`, search: params.toString() });
+  const cerrar = () => navigate({ pathname: RUTAS.TRAMITES, search: params.toString() });
 
   const areas = useMemo(() => [...new Set(tramites.map((t) => t.area).filter(Boolean))].sort(), [tramites]);
 
@@ -28,9 +54,11 @@ function TramitesPage({ tramites, cargando, onRegistrar, onCambiarEstado, onCorr
     (!filtros.soloRevision || t.revision)
   );
 
-  const hayFiltros = busqueda || Object.entries(filtros).some(([, v]) => v);
-  const filtro = (campo) => (e) =>
-    setFiltros((f) => ({ ...f, [campo]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
+  const hayFiltros = busqueda || Object.values(filtros).some(Boolean);
+  const filtro = (campo) => (e) => {
+    const clave = campo === "soloRevision" ? "revision" : campo;
+    setParam(clave, e.target.type === "checkbox" ? (e.target.checked ? "1" : "") : e.target.value);
+  };
 
   const registrar = async (formulario, archivo) => {
     const data = await onRegistrar(formulario, archivo);
@@ -86,7 +114,7 @@ function TramitesPage({ tramites, cargando, onRegistrar, onCambiarEstado, onCorr
             Requieren revisión
           </label>
           {hayFiltros && (
-            <button className="link" onClick={() => { setFiltros(FILTROS_VACIOS); setBusqueda(""); }}>
+            <button className="link" onClick={limpiar}>
               Limpiar
             </button>
           )}
@@ -97,12 +125,12 @@ function TramitesPage({ tramites, cargando, onRegistrar, onCambiarEstado, onCorr
         <TramitesTable
           tramites={filtrados}
           cargando={cargando}
-          onSeleccionar={(t) => setSeleccionado(t.id)}
+          onSeleccionar={(t) => abrir(t.id)}
           vacio={hayFiltros ? "Ningún trámite coincide con los filtros." : "No existen trámites registrados."}
         />
       </div>
 
-      <Drawer abierto={Boolean(seleccionado)} titulo="Detalle del trámite" onCerrar={() => setSeleccionado(null)}>
+      <Drawer abierto={Boolean(seleccionado)} titulo="Detalle del trámite" onCerrar={cerrar}>
         {seleccionado && (
           <TramiteDetalle id={seleccionado} onCambiarEstado={onCambiarEstado} onCorregir={onCorregir} />
         )}
