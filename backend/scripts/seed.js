@@ -13,6 +13,7 @@ const path = require("path");
 const mysql = require("mysql2/promise");
 const { db: cfg } = require("../src/config");
 const C = require("../src/catalogo");
+const { hashPassword } = require("../src/services/auth");
 
 const EXTENSION_SQL = path.join(__dirname, "..", "..", "database", "backend_extension.sql");
 
@@ -90,6 +91,24 @@ async function main() {
        SELECT u.id, r.id FROM usuarios u JOIN roles r ON r.codigo = 'ADMIN' WHERE u.correo = ?`,
       [C.SISTEMA.correo]
     );
+
+    // Administrador inicial (solo si se configura ADMIN_PASSWORD y no existe aún).
+    if (process.env.ADMIN_PASSWORD) {
+      if (process.env.ADMIN_PASSWORD.length < 8) throw new Error("ADMIN_PASSWORD debe tener al menos 8 caracteres");
+      const correo = (process.env.ADMIN_EMAIL || "admin@muniyau.gob.pe").toLowerCase();
+      const [r] = await conn.query(
+        "INSERT IGNORE INTO usuarios (correo, contrasena_hash, nombres, apellidos) VALUES (?, ?, 'Administrador', '')",
+        [correo, hashPassword(process.env.ADMIN_PASSWORD)]
+      );
+      await conn.query(
+        `INSERT IGNORE INTO usuario_roles (usuario_id, rol_id)
+         SELECT u.id, r.id FROM usuarios u JOIN roles r ON r.codigo = 'ADMIN' WHERE u.correo = ?`,
+        [correo]
+      );
+      console.log(r.affectedRows ? `✓ Administrador creado: ${correo}` : `• Administrador ya existente: ${correo}`);
+    } else {
+      console.log("• ADMIN_PASSWORD no definido: no se creó administrador inicial");
+    }
 
     const estados = await ids(conn, "estados");
     const areas = await ids(conn, "areas");

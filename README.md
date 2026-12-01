@@ -26,7 +26,23 @@ npm run build        # build de producción (servir con fallback SPA: `npx serve
 | `/machine-learning` | Estado del servicio, métricas, prueba del clasificador y reentrenamiento |
 | `/notificaciones` | Avisos enviados al ciudadano |
 | `/reportes` | Estadísticas y cuellos de botella (CSV / imprimir a PDF) |
+| `/configuracion` | Usuarios del personal, roles y áreas (solo ADMIN) |
 | `/consulta` | **Portal público** del ciudadano (código + DNI), con actualización en vivo |
+| `/login` | Inicio de sesión del personal (todas las demás rutas lo requieren) |
+
+### Autenticación y roles
+
+1. En `backend/.env` defina `AUTH_SECRET` (cadena aleatoria larga) y `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
+2. Ejecute `npm run db:seed` en `backend/`: crea el administrador inicial si no existe.
+3. Ingrese en `/login` y cree el resto del personal desde **Configuración**.
+
+| Rol | Permisos |
+|---|---|
+| `OPERADOR` | Bandeja, detalle, cambios de estado, corrección de clasificación, reportes |
+| `ADMIN` | Todo lo anterior + usuarios, áreas y reentrenamiento del modelo |
+
+Contraseñas con scrypt; sesión con token HMAC firmado (expira en `AUTH_TTL_HOURS`, 8 h por defecto).
+Las acciones quedan en la bitácora de auditoría con el usuario que las realizó.
 
 Estructura de `frontend/src`:
 
@@ -73,8 +89,15 @@ cp .env.example .env   # opcional
 npm run dev
 ```
 
+Todas las rutas requieren `Authorization: Bearer <token>` salvo `POST /api/auth/login`,
+`GET /api/tramites/consulta` y `GET /api/health`.
+
 | Método | Ruta | Descripción |
 |---|---|---|
+| POST | `/api/auth/login` | `{ correo, contrasena }` → `{ token, usuario }` (10 intentos / 15 min por IP) |
+| GET | `/api/auth/me` | usuario de la sesión |
+| GET/POST/PATCH | `/api/usuarios`, `/api/usuarios/:id` | personal (ADMIN) |
+| GET/PATCH | `/api/areas`, `/api/areas/:codigo` | áreas (PATCH solo ADMIN) |
 | POST | `/api/tramites` | multipart: `archivo` (PDF), `nombre`, `dni`, `correo`, `telefono`, `descripcion`, `consentimiento=true` |
 | GET | `/api/tramites` | bandeja ordenada por vencidos → prioridad → antigüedad. Filtros: `estado, categoria, prioridad, area, q` |
 | GET | `/api/tramites/consulta?codigo=&dni=` | consulta pública del ciudadano |
@@ -87,7 +110,7 @@ npm run dev
 
 **Alertas en tiempo real (Socket.IO):**
 - Ciudadano: `socket.emit("suscribir", { codigo, dni })` → recibe `notificacion`.
-- Personal: `socket.emit("suscribir_staff")` → recibe `tramite_actualizado`, `tramite_critico`.
+- Personal: `socket.emit("suscribir_staff", { token })` → recibe `tramite_actualizado`, `tramite_critico`.
 - Correo electrónico si se configura SMTP en `.env`.
 
 ## Protección de datos (Ley N.° 29733) y transparencia (Ley N.° 27806)

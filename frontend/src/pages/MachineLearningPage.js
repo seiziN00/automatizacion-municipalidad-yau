@@ -6,6 +6,7 @@ import DataTable from "../components/common/DataTable";
 import ClasificacionResultado from "../components/tramites/ClasificacionResultado";
 import { useAsync } from "../hooks/useAsync";
 import { useToast } from "../context/ToastContext";
+import { useAuth } from "../context/AuthContext";
 import { categoriasML, clasificarPrueba, entrenarML, metricasML, saludML } from "../api/ml";
 import { etiqueta, porcentaje } from "../utils/tramites";
 
@@ -17,6 +18,7 @@ const COLUMNAS_CAT = [
 
 function MachineLearningPage() {
   const toast = useToast();
+  const { esAdmin } = useAuth();
   const salud = useAsync(saludML);
   const metricas = useAsync(metricasML);
   const categorias = useAsync(categoriasML);
@@ -62,10 +64,12 @@ function MachineLearningPage() {
   return (
     <>
       <PageHeader titulo="Inteligencia Artificial" descripcion="Clasificación automática de documentos y priorización (TF-IDF + scikit-learn).">
-        <button className="primary-btn" onClick={entrenar} disabled={entrenando || !online}>
-          <RefreshCw size={16} className={entrenando ? "spin" : ""} />
-          {entrenando ? "Reentrenando..." : "Reentrenar modelo"}
-        </button>
+        {esAdmin && (
+          <button className="primary-btn" onClick={entrenar} disabled={entrenando || !online}>
+            <RefreshCw size={16} className={entrenando ? "spin" : ""} />
+            {entrenando ? "Reentrenando..." : "Reentrenar modelo"}
+          </button>
+        )}
       </PageHeader>
 
       <div className="stats-grid">

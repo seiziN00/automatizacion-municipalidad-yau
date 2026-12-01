@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { crearSocket } from "../api/socket";
+import { sesion } from "../api/client";
 
 /**
  * Conexión en tiempo real del personal (sala "staff").
@@ -13,10 +14,8 @@ export function useRealtimeStaff(handlers) {
 
   useEffect(() => {
     const socket = crearSocket();
-    socket.on("connect", () => {
-      setConectado(true);
-      socket.emit("suscribir_staff");
-    });
+    socket.on("connect", () => socket.emit("suscribir_staff", { token: sesion.obtener() }));
+    socket.on("suscripcion_staff", ({ ok }) => setConectado(Boolean(ok)));
     socket.on("disconnect", () => setConectado(false));
     socket.on("tramite_actualizado", (d) => ref.current.onActualizado?.(d));
     socket.on("tramite_critico", (d) => ref.current.onCritico?.(d));

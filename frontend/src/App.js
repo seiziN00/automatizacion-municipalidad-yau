@@ -15,8 +15,11 @@ import CiudadanosPage from "./pages/CiudadanosPage";
 import MachineLearningPage from "./pages/MachineLearningPage";
 import NotificacionesPage from "./pages/NotificacionesPage";
 import ReportesPage from "./pages/ReportesPage";
-import PlaceholderPage from "./pages/PlaceholderPage";
+import ConfiguracionPage from "./pages/ConfiguracionPage";
 import ConsultaPage from "./pages/ConsultaPage";
+import LoginPage from "./pages/LoginPage";
+import RutaProtegida from "./components/layout/RutaProtegida";
+import { AuthProvider } from "./context/AuthContext";
 import NotFoundPage from "./pages/NotFoundPage";
 
 import { useTramites } from "./hooks/useTramites";
@@ -100,7 +103,7 @@ function PanelAdmin() {
             } />
             <Route path="reportes" element={<ReportesPage />} />
             <Route path="configuracion" element={
-              <PlaceholderPage titulo="Configuración" mensaje="Módulo en desarrollo: usuarios, roles y áreas." />
+              <RutaProtegida rol="ADMIN"><ConfiguracionPage /></RutaProtegida>
             } />
             <Route path="inicio" element={<Navigate to="/" replace />} />
             <Route path="*" element={<NotFoundPage />} />
@@ -117,11 +120,15 @@ export default function App() {
   return (
     <BrowserRouter>
       <ToastProvider>
-        <Routes>
-          {/* Portal público: sin menú administrativo */}
-          <Route path={RUTAS.CONSULTA} element={<ConsultaPage />} />
-          <Route path="/*" element={<PanelAdmin />} />
-        </Routes>
+        <AuthProvider>
+          <Routes>
+            {/* Rutas públicas: sin menú administrativo */}
+            <Route path={RUTAS.CONSULTA} element={<ConsultaPage />} />
+            <Route path="/login" element={<LoginPage />} />
+            {/* Panel del personal: requiere sesión */}
+            <Route path="/*" element={<RutaProtegida><PanelAdmin /></RutaProtegida>} />
+          </Routes>
+        </AuthProvider>
       </ToastProvider>
     </BrowserRouter>
   );

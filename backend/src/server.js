@@ -22,6 +22,7 @@ app.get("/api/health", async (_req, res) => {
     res.status(503).json({ status: "degraded", db: err.message });
   }
 });
+app.use("/api", require("./routes/auth"));
 app.use("/api/tramites", require("./routes/tramites"));
 app.use("/api", require("./routes/misc"));
 

@@ -27,8 +27,10 @@ export const MENU = [
   { nombre: "Machine Learning", ruta: RUTAS.ML, icono: BrainCircuit },
   { nombre: "Notificaciones", ruta: RUTAS.NOTIFICACIONES, icono: Bell },
   { nombre: "Reportes", ruta: RUTAS.REPORTES, icono: BarChart3 },
-  { nombre: "Configuración", ruta: RUTAS.CONFIGURACION, icono: Settings }
+  { nombre: "Configuración", ruta: RUTAS.CONFIGURACION, icono: Settings, rol: "ADMIN" }
 ];
+
+export const menuPara = (usuario) => MENU.filter((m) => !m.rol || usuario?.roles?.includes(m.rol));
 
 export function tituloDeRuta(pathname) {
   const item = [...MENU]

@@ -1,10 +1,16 @@
 import React from "react";
 import { NavLink } from "react-router-dom";
-import { Building2, X, Search } from "lucide-react";
-import { MENU, RUTAS } from "./menu";
+import { Building2, X, Search, LogOut } from "lucide-react";
+import { menuPara, RUTAS } from "./menu";
 import Avatar from "../common/Avatar";
+import { useAuth, nombreCompleto, iniciales } from "../../context/AuthContext";
+
+const ROL_LEGIBLE = { ADMIN: "Administrador", OPERADOR: "Operador" };
 
 function Sidebar({ abierto, noLeidas = 0, onCerrar }) {
+  const { usuario, logout } = useAuth();
+  const rol = usuario?.roles?.includes("ADMIN") ? "ADMIN" : "OPERADOR";
+
   return (
     <>
       {abierto && <div className="mobile-overlay" onClick={onCerrar} />}
@@ -26,7 +32,7 @@ function Sidebar({ abierto, noLeidas = 0, onCerrar }) {
         <p className="menu-title">MENÚ PRINCIPAL</p>
 
         <nav>
-          {MENU.map(({ nombre, ruta, icono: Icon }) => (
+          {menuPara(usuario).map(({ nombre, ruta, icono: Icon }) => (
             <NavLink
               key={ruta}
               to={ruta}
@@ -48,11 +54,14 @@ function Sidebar({ abierto, noLeidas = 0, onCerrar }) {
         </a>
 
         <div className="sidebar-footer">
-          <Avatar />
-          <div>
-            <strong>Administrador</strong>
-            <small>Panel administrativo</small>
+          <Avatar iniciales={iniciales(usuario)} />
+          <div className="sidebar-user">
+            <strong title={usuario?.correo}>{nombreCompleto(usuario)}</strong>
+            <small>{ROL_LEGIBLE[rol]}</small>
           </div>
+          <button className="icon-btn logout" onClick={logout} aria-label="Cerrar sesión" title="Cerrar sesión">
+            <LogOut size={18} />
+          </button>
         </div>
       </aside>
     </>

@@ -5,7 +5,11 @@ const repo = require("../repositories/tramites");
 const notificaciones = require("../repositories/notificaciones");
 const ml = require("../services/mlClient");
 
+const { requireAuth, requireRole } = require("../middleware/auth");
+
 const router = express.Router();
+// Endpoints internos del personal.
+router.use(["/ml", "/notificaciones", "/estadisticas"], requireAuth);
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
@@ -13,9 +17,9 @@ const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).cat
 router.get("/ml/health", wrap(async (_req, res) => res.json(await ml.health())));
 router.get("/ml/categorias", wrap(async (_req, res) => res.json(await ml.categories())));
 router.get("/ml/metricas", wrap(async (_req, res) => res.json(await ml.metrics())));
-router.post("/ml/entrenar", wrap(async (_req, res) => {
+router.post("/ml/entrenar", requireRole("ADMIN"), wrap(async (req, res) => {
   const m = await ml.train();
-  await db.audit("reentrenar_modelo", { accuracy: m.accuracy_categoria });
+  await db.audit("reentrenar_modelo", { accuracy: m.accuracy_categoria, usuarioId: req.usuario.id });
   res.json(m);
 }));
 // Clasificación de prueba sin registrar trámite

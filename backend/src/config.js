@@ -1,7 +1,16 @@
+const crypto = require("crypto");
 const path = require("path");
 require("dotenv").config({ path: path.join(__dirname, "..", ".env"), quiet: true });
 
+if (!process.env.AUTH_SECRET) {
+  console.warn("Advertencia: AUTH_SECRET no definido; se usa un secreto temporal (las sesiones se pierden al reiniciar).");
+}
+
 module.exports = {
+  auth: {
+    secret: process.env.AUTH_SECRET || crypto.randomBytes(32).toString("hex"),
+    ttlHoras: Number(process.env.AUTH_TTL_HOURS || 8),
+  },
   port: Number(process.env.PORT || 4000),
   mlServiceUrl: process.env.ML_SERVICE_URL || "http://127.0.0.1:8000",
   corsOrigin: process.env.CORS_ORIGIN || "http://localhost:3000",

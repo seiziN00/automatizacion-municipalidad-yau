@@ -3,8 +3,10 @@ import { Link } from "react-router-dom";
 import { Bell, Menu } from "lucide-react";
 import Avatar from "../common/Avatar";
 import { RUTAS } from "./menu";
+import { useAuth, nombreCompleto, iniciales } from "../../context/AuthContext";
 
 function Topbar({ titulo, noLeidas = 0, conectado, onAbrirMenu }) {
+  const { usuario } = useAuth();
   return (
     <header className="topbar">
       <button className="mobile-menu" aria-label="Abrir menú" onClick={onAbrirMenu}>
@@ -28,8 +30,8 @@ function Topbar({ titulo, noLeidas = 0, conectado, onAbrirMenu }) {
           <Bell size={21} />
           {noLeidas > 0 && <span className="badge-count">{noLeidas > 99 ? "99+" : noLeidas}</span>}
         </Link>
-        <Avatar />
-        <span>Administrador</span>
+        <Avatar iniciales={iniciales(usuario)} />
+        <span>{nombreCompleto(usuario)}</span>
       </div>
     </header>
   );

@@ -10,8 +10,13 @@ const { ESTADOS_API } = require("../catalogo");
 const ml = require("../services/mlClient");
 const notifier = require("../services/notifier");
 const { maxPdfMb } = require("../config");
+const { requireAuth } = require("../middleware/auth");
 
 const router = express.Router();
+
+// Todo el recurso es del personal, salvo la consulta pública del ciudadano.
+router.use((req, res, next) => (req.path === "/consulta" ? next() : requireAuth(req, res, next)));
+
 const UPLOAD_DIR = path.join(__dirname, "..", "..", "uploads");
 
 const upload = multer({
@@ -149,7 +154,7 @@ router.get(
   wrap(async (req, res) => {
     const t = await repo.porId(req.params.id);
     if (!t?.archivo) return res.status(404).json({ error: "Archivo no encontrado" });
-    await db.audit("ver_archivo", { expedienteId: t.expedienteId, tramiteId: t.id });
+    await db.audit("ver_archivo", { expedienteId: t.expedienteId, tramiteId: t.id, usuarioId: req.usuario.id });
     res.sendFile(path.join(UPLOAD_DIR, path.basename(t.archivo.ruta)));
   })
 );
@@ -162,7 +167,7 @@ router.patch(
     if (!ESTADOS_API.includes(estado)) {
       return res.status(400).json({ error: `Estado inválido. Use: ${ESTADOS_API.join(", ")}` });
     }
-    const { tramite, movimientoId } = await repo.cambiarEstado(req.params.id, estado, String(comentario).slice(0, 1000));
+    const { tramite, movimientoId } = await repo.cambiarEstado(req.params.id, estado, String(comentario).slice(0, 1000), req.usuario.id);
     const notificacion = await notifier
       .notify(tramite, movimientoId)
       .catch((err) => (console.error("Error notificando:", err.message), null));
@@ -185,7 +190,7 @@ router.patch(
     if (!cat) return res.status(400).json({ error: "Categoría inválida" });
 
     await ml.feedback({ texto: t.descripcion, categoria, prioridad: prioridad || t.prioridad.nivel });
-    const actualizado = await repo.corregirClasificacion(t.id, { categoria, area: cat.area, prioridad });
+    const actualizado = await repo.corregirClasificacion(t.id, { categoria, area: cat.area, prioridad, revisorId: req.usuario.id });
     res.json(vistaDetalle(actualizado));
   })
 );

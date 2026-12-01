@@ -1,7 +1,7 @@
 import React from "react";
 
-function Avatar({ iniciales = "AD" }) {
-  return <div className="avatar">{iniciales}</div>;
+function Avatar({ iniciales = "?" }) {
+  return <div className="avatar" aria-hidden="true">{iniciales}</div>;
 }
 
 export default Avatar;

@@ -345,7 +345,7 @@ async function bloquear(uuid, conn) {
 }
 
 /** Cambio de etapa validado contra `transiciones` bajo bloqueo. */
-async function cambiarEstado(uuid, estadoApi, comentario) {
+async function cambiarEstado(uuid, estadoApi, comentario, actorId = null) {
   const destino = C.aEtapa(estadoApi);
   const movimientoId = await db.transaction(async (conn) => {
     const s = await bloquear(uuid, conn); // primero el bloqueo, antes de cualquier lectura
@@ -364,17 +364,17 @@ async function cambiarEstado(uuid, estadoApi, comentario) {
       conn
     );
     const id = await insertarMovimiento(conn, {
-      expedienteId: s.expedienteId, etapa: destino, actorId: sistemaId, comentario,
+      expedienteId: s.expedienteId, etapa: destino, actorId: actorId || sistemaId, comentario,
       conCorreo: Boolean(contacto?.correo), estadoAnteriorId: s.estado_id,
     });
-    await db.audit("cambiar_estado", { expedienteId: s.expedienteId, tramiteId: uuid, estado: estadoApi }, conn);
+    await db.audit("cambiar_estado", { expedienteId: s.expedienteId, tramiteId: uuid, estado: estadoApi, usuarioId: actorId }, conn);
     return id;
   });
   return { tramite: await porId(uuid), movimientoId };
 }
 
 /** Corrección manual de categoría/área y, opcionalmente, decisión de prioridad. */
-async function corregirClasificacion(uuid, { categoria, area, prioridad }) {
+async function corregirClasificacion(uuid, { categoria, area, prioridad, revisorId = null }) {
   await db.transaction(async (conn) => {
     const s = await bloquear(uuid, conn);
     const { sistemaId } = await idsCatalogo(conn);
@@ -395,12 +395,12 @@ async function corregirClasificacion(uuid, { categoria, area, prioridad }) {
         `INSERT INTO decisiones_prioridad (expediente_id, prediccion_id, revisor_id, prioridad_id, motivo, decidido_en)
          SELECT ?, (SELECT MAX(id) FROM predicciones_prioridad WHERE expediente_id = ?), ?, id, 'Ajuste manual', ?
          FROM prioridades WHERE codigo = ?`,
-        [s.expedienteId, s.expedienteId, sistemaId, new Date(), String(prioridad).toUpperCase()],
+        [s.expedienteId, s.expedienteId, revisorId || sistemaId, new Date(), String(prioridad).toUpperCase()],
         conn
       );
       if (!r.affectedRows) throw httpError(400, "Prioridad inválida. Use: alta, media, baja");
     }
-    await db.audit("corregir_clasificacion", { expedienteId: s.expedienteId, tramiteId: uuid, categoria, prioridad }, conn);
+    await db.audit("corregir_clasificacion", { expedienteId: s.expedienteId, tramiteId: uuid, categoria, prioridad, usuarioId: revisorId }, conn);
   });
   return porId(uuid);
 }

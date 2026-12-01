@@ -6,6 +6,7 @@ const nodemailer = require("nodemailer");
 const { smtp } = require("../config");
 const tramites = require("../repositories/tramites");
 const notificaciones = require("../repositories/notificaciones");
+const { verificarToken } = require("./auth");
 
 let io = null;
 const transporter = smtp.host
@@ -26,7 +27,12 @@ function init(socketServer) {
         socket.emit("suscripcion", { ok: false, codigo });
       }
     });
-    socket.on("suscribir_staff", () => socket.join("staff"));
+    // Sala del personal: requiere un token válido (mismo que la API REST).
+    socket.on("suscribir_staff", ({ token } = {}) => {
+      const ok = Boolean(verificarToken(token));
+      if (ok) socket.join("staff");
+      socket.emit("suscripcion_staff", { ok });
+    });
   });
 }
 
