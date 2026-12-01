@@ -6,7 +6,7 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
 from . import dataset, model
-from .pdf_extractor import extract_text
+from .pdf_extractor import OcrUnavailableError, extract_text
 
 MAX_PDF_BYTES = 10 * 1024 * 1024
 
@@ -47,7 +47,7 @@ def metrics():
 
 @app.post("/classify/pdf")
 async def classify_pdf(file: UploadFile = File(...)):
-    data = await file.read()
+    data = await file.read(MAX_PDF_BYTES + 1)
     if len(data) > MAX_PDF_BYTES:
         raise HTTPException(413, "El PDF excede 10 MB")
     if not data.startswith(b"%PDF"):
@@ -55,10 +55,16 @@ async def classify_pdf(file: UploadFile = File(...)):
     try:
         extracted = extract_text(data)
         result = model.predict(extracted["text"])
+    except OcrUnavailableError as exc:
+        raise HTTPException(503, str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     # Solo se devuelve un extracto: el texto completo no se persiste en el servicio ML.
-    return result | {"paginas": extracted["pages"], "extracto": extracted["text"][:500]}
+    return result | {
+        "paginas": extracted["pages"],
+        "paginas_ocr": extracted["ocr_pages"],
+        "extracto": extracted["text"][:500],
+    }
 
 
 @app.post("/classify/text")
