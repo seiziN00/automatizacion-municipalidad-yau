@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { buscarDni } from "../../api/tramites";
 import { FORMULARIO_VACIO } from "../../constants/tramites";
 import { useToast } from "../../context/ToastContext";
 
@@ -10,6 +11,34 @@ function TramiteForm({ onRegistrar, onCancelar }) {
   const [archivo, setArchivo] = useState(null);
   const [errores, setErrores] = useState({});
   const [guardando, setGuardando] = useState(false);
+  const [buscandoDni, setBuscandoDni] = useState(false);
+  const [nombreConsultado, setNombreConsultado] = useState("");
+  const [errorDni, setErrorDni] = useState("");
+
+  const cambiarDni = (e) => {
+    const dni = e.target.value.replace(/\D/g, "");
+    setFormulario((f) => ({
+      ...f,
+      dni,
+      ciudadano: dni !== f.dni && f.ciudadano === nombreConsultado ? "" : f.ciudadano,
+    }));
+    setErrorDni("");
+  };
+
+  const consultarDni = async () => {
+    setBuscandoDni(true);
+    setErrorDni("");
+    try {
+      const { nombres, apellidos } = await buscarDni(formulario.dni);
+      const nombre = [nombres, apellidos].filter(Boolean).join(" ");
+      setNombreConsultado(nombre);
+      setFormulario((f) => ({ ...f, ciudadano: nombre }));
+    } catch (err) {
+      setErrorDni(err.status ? err.message : "No se pudo consultar el DNI en este momento.");
+    } finally {
+      setBuscandoDni(false);
+    }
+  };
 
   const actualizar = (campo) => (e) => {
     const { type, checked, value } = e.target;
@@ -31,6 +60,7 @@ function TramiteForm({ onRegistrar, onCancelar }) {
 
   const enviar = async (e) => {
     e.preventDefault();
+    if (buscandoDni) return;
     if (!archivo && !formulario.descripcion.trim()) {
       setErrores({ descripcion: "Adjunte un PDF o ingrese una descripción" });
       return;
@@ -59,20 +89,29 @@ function TramiteForm({ onRegistrar, onCancelar }) {
       <form onSubmit={enviar} noValidate={false}>
         <div className="form-grid">
           <div>
-            <label htmlFor="tf-ciudadano">Nombre del ciudadano</label>
-            <input id="tf-ciudadano" required autoFocus
-              value={formulario.ciudadano}
-              onChange={actualizar("ciudadano")} />
+            <label htmlFor="tf-dni">DNI</label>
+            <div className="dni-lookup">
+              <input id="tf-dni" required autoFocus inputMode="numeric" pattern="\d{8}" maxLength={8}
+                title="8 dígitos" value={formulario.dni} onChange={cambiarDni}
+                readOnly={buscandoDni} aria-describedby="tf-dni-ayuda" />
+              <button type="button" className="secondary-btn" onClick={consultarDni}
+                disabled={guardando || buscandoDni || !/^\d{8}$/.test(formulario.dni)}>
+                {buscandoDni ? "Buscando..." : "Buscar DNI"}
+              </button>
+            </div>
+            <small id="tf-dni-ayuda">La consulta es opcional. Puede ingresar el nombre manualmente.</small>
+            {errorDni && <span className="field-error" role="alert">{errorDni}</span>}
+            <span className="sr-only" role="status">
+              {buscandoDni ? "Consultando DNI" : nombreConsultado && formulario.ciudadano === nombreConsultado
+                ? "Se completaron los nombres y apellidos." : ""}
+            </span>
           </div>
 
           <div>
-            <label htmlFor="tf-dni">DNI</label>
-            <input id="tf-dni" required inputMode="numeric" pattern="\d{8}" maxLength={8}
-              title="8 dígitos"
-              value={formulario.dni}
-              onChange={(e) => setFormulario((f) => ({
-                ...f, dni: e.target.value.replace(/\D/g, "")
-              }))} />
+            <label htmlFor="tf-ciudadano">Nombre del ciudadano (nombres y apellidos)</label>
+            <input id="tf-ciudadano" required readOnly={buscandoDni}
+              value={formulario.ciudadano}
+              onChange={actualizar("ciudadano")} />
           </div>
 
           <div>
@@ -117,7 +156,7 @@ function TramiteForm({ onRegistrar, onCancelar }) {
         </div>
 
         <div className="form-actions">
-          <button type="submit" className="primary-btn" disabled={guardando}>
+          <button type="submit" className="primary-btn" disabled={guardando || buscandoDni}>
             {guardando ? "Clasificando y guardando..." : "Guardar trámite"}
           </button>
           <button type="button" className="secondary-btn" onClick={onCancelar}>

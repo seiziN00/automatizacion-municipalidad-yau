@@ -15,6 +15,7 @@ module.exports = {
   mlServiceUrl: process.env.ML_SERVICE_URL || "http://127.0.0.1:8000",
   corsOrigin: process.env.CORS_ORIGIN || "http://localhost:3000",
   maxPdfMb: Number(process.env.MAX_PDF_MB || 10),
+  apiperuToken: process.env.APIPERU_TOKEN?.trim(),
   db: {
     host: process.env.DB_HOST || "127.0.0.1",
     port: Number(process.env.DB_PORT || 3306),

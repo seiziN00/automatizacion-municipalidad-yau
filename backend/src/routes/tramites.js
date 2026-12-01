@@ -3,12 +3,14 @@ const fs = require("fs");
 const path = require("path");
 const express = require("express");
 const multer = require("multer");
+const rateLimit = require("express-rate-limit");
 const db = require("../db");
 const repo = require("../repositories/tramites");
 const notificaciones = require("../repositories/notificaciones");
 const { ESTADOS_API } = require("../catalogo");
 const ml = require("../services/mlClient");
 const notifier = require("../services/notifier");
+const { buscarDni } = require("../services/dniClient");
 const { maxPdfMb } = require("../config");
 const { requireAuth } = require("../middleware/auth");
 
@@ -27,6 +29,16 @@ const upload = multer({
 });
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+router.post("/buscar-dni", rateLimit({
+  windowMs: 60_000,
+  limit: 10,
+  keyGenerator: (req) => String(req.usuario.id),
+  message: { error: "Demasiadas consultas de DNI. Intente nuevamente en un minuto." },
+}), wrap(async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json(await buscarDni(req.body?.dni));
+}));
 
 // Datos personales mínimos en vistas de listado (minimización - Ley 29733)
 function vistaListado(t) {

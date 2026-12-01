@@ -99,6 +99,7 @@ Todas las rutas requieren `Authorization: Bearer <token>` salvo `POST /api/auth/
 | GET/POST/PATCH | `/api/usuarios`, `/api/usuarios/:id` | personal (ADMIN) |
 | GET/PATCH | `/api/areas`, `/api/areas/:codigo` | áreas (PATCH solo ADMIN) |
 | POST | `/api/tramites` | multipart: `archivo` (PDF), `nombre`, `dni`, `correo`, `telefono`, `descripcion`, `consentimiento=true` |
+| POST | `/api/tramites/buscar-dni` | Consulta opcional del personal: `{ "dni": "44556677" }` devuelve nombres y apellidos |
 | GET | `/api/tramites` | bandeja ordenada por vencidos → prioridad → antigüedad. Filtros: `estado, categoria, prioridad, area, q` |
 | GET | `/api/tramites/consulta?codigo=&dni=` | consulta pública del ciudadano |
 | GET | `/api/tramites/:id` · `/:id/archivo` | detalle / PDF |
@@ -112,6 +113,11 @@ Todas las rutas requieren `Authorization: Bearer <token>` salvo `POST /api/auth/
 - Ciudadano: `socket.emit("suscribir", { codigo, dni })` → recibe `notificacion`.
 - Personal: `socket.emit("suscribir_staff", { token })` → recibe `tramite_actualizado`, `tramite_critico`.
 - Correo electrónico si se configura SMTP en `.env`.
+
+**Autocompletar por DNI:** configure `APIPERU_TOKEN` en `backend/.env` y reinicie el backend.
+En **Nuevo trámite**, ingrese el DNI de 8 dígitos y pulse **Buscar DNI**. Solo se envía
+el DNI a APIPERU; el token no se comparte con el frontend. Si la consulta no está
+disponible, puede registrar el nombre completo manualmente.
 
 ## Protección de datos (Ley N.° 29733) y transparencia (Ley N.° 27806)
 - Consentimiento explícito obligatorio al registrar.
