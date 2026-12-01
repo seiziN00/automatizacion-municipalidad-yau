@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import "./App.css";
 
 import {
@@ -41,6 +41,34 @@ ChartJS.register(
   BarElement
 );
 
+// URL del backend Express (configurable con REACT_APP_API_URL en frontend/.env).
+const API = process.env.REACT_APP_API_URL || "http://localhost:4000/api";
+
+const ESTADOS = {
+  registrado: "Registrado", en_revision: "En revisión", observado: "Observado",
+  aprobado: "Aprobado", rechazado: "Rechazado", finalizado: "Finalizado"
+};
+const CERRADOS = ["finalizado", "rechazado"];
+const FORMULARIO_VACIO = { ciudadano: "", dni: "", correo: "", telefono: "", descripcion: "", consentimiento: false };
+
+const etiqueta = (s) => (s || "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+
+// Adapta la respuesta de la API a los campos que muestra la interfaz.
+function aVista(t) {
+  return {
+    id: t.id,
+    codigo: t.codigo,
+    ciudadano: t.ciudadano?.nombre || "",
+    tipo: etiqueta(t.categoria),
+    area: t.areaDestino,
+    fecha: new Date(t.fechaRegistro).toLocaleDateString("es-PE"),
+    fechaRegistro: t.fechaRegistro,
+    estadoCodigo: t.estado,
+    estado: ESTADOS[t.estado] || t.estado,
+    prioridad: t.prioridad?.nivel
+  };
+}
+
 function App() {
 
   const [pagina, setPagina] = useState("Dashboard");
@@ -50,14 +78,33 @@ function App() {
   const [busqueda, setBusqueda] = useState("");
 
   const [tramites, setTramites] = useState([]);
+  const [cargando, setCargando] = useState(true);
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState("");
+  const [archivo, setArchivo] = useState(null);
 
-  const [formulario, setFormulario] = useState({
-    ciudadano: "",
-    correo: "",
-    tipo: "",
-    area: "",
-    descripcion: ""
-  });
+  const [formulario, setFormulario] = useState(FORMULARIO_VACIO);
+
+  // Los trámites viven en MySQL: se cargan desde la API al abrir la página.
+  const cargarTramites = useCallback(async () => {
+    try {
+      const r = await fetch(`${API}/tramites`);
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || `Error ${r.status}`);
+      setTramites(
+        data.map(aVista).sort((a, b) => a.fechaRegistro.localeCompare(b.fechaRegistro))
+      );
+      setError("");
+    } catch (err) {
+      setError(`No se pudo conectar con el backend (${API}): ${err.message}`);
+    } finally {
+      setCargando(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    cargarTramites();
+  }, [cargarTramites]);
 
   const menu = [
     { nombre: "Dashboard", icono: LayoutDashboard },
@@ -75,39 +122,51 @@ function App() {
     setMostrarFormulario(false);
   };
 
-  const registrarTramite = (e) => {
+  const registrarTramite = async (e) => {
     e.preventDefault();
+    if (!archivo && !formulario.descripcion.trim()) {
+      alert("Adjunte un PDF o ingrese una descripción");
+      return;
+    }
 
-    const nuevo = {
-      ...formulario,
-      id: Date.now(),
-      codigo: `TRM-${Date.now().toString().slice(-6)}`,
-      fecha: new Date().toLocaleDateString("es-PE"),
-      estado: "Registrado",
-      prioridad: "Pendiente de análisis"
-    };
+    // multipart/form-data con los campos que espera POST /api/tramites.
+    const fd = new FormData();
+    fd.append("nombre", formulario.ciudadano);
+    fd.append("dni", formulario.dni);
+    if (formulario.correo) fd.append("correo", formulario.correo);
+    if (formulario.telefono) fd.append("telefono", formulario.telefono);
+    if (formulario.descripcion) fd.append("descripcion", formulario.descripcion);
+    fd.append("consentimiento", String(formulario.consentimiento));
+    if (archivo) fd.append("archivo", archivo);
 
-    setTramites([...tramites, nuevo]);
+    setGuardando(true);
+    try {
+      const r = await fetch(`${API}/tramites`, { method: "POST", body: fd });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || `Error ${r.status}`);
 
-    setFormulario({
-      ciudadano: "",
-      correo: "",
-      tipo: "",
-      area: "",
-      descripcion: ""
-    });
-
-    setMostrarFormulario(false);
-
-    alert("Trámite registrado correctamente");
+      setTramites(prev => [...prev, aVista(data)]);
+      setFormulario(FORMULARIO_VACIO);
+      setArchivo(null);
+      setMostrarFormulario(false);
+      alert(`Trámite ${data.codigo} registrado y derivado a ${data.areaDestino}`);
+    } catch (err) {
+      alert(`No se pudo registrar el trámite: ${err.message}`);
+    } finally {
+      setGuardando(false);
+    }
   };
 
   const pendientes = tramites.filter(
-    t => t.estado !== "Finalizado"
+    t => !CERRADOS.includes(t.estadoCodigo)
   ).length;
 
   const finalizados = tramites.filter(
-    t => t.estado === "Finalizado"
+    t => CERRADOS.includes(t.estadoCodigo)
+  ).length;
+
+  const prioridadAlta = tramites.filter(
+    t => t.prioridad === "alta" && !CERRADOS.includes(t.estadoCodigo)
   ).length;
 
   const filtrados = tramites.filter(t =>
@@ -115,6 +174,12 @@ function App() {
       .toLowerCase()
       .includes(busqueda.toLowerCase())
   );
+
+  // Áreas reales devueltas por el backend (las asigna el clasificador).
+  const conteoAreas = tramites.reduce((acc, t) => {
+    acc[t.area] = (acc[t.area] || 0) + 1;
+    return acc;
+  }, {});
 
   const datosDona = {
     labels: ["Pendientes", "Finalizados"],
@@ -126,17 +191,10 @@ function App() {
   };
 
   const datosBarras = {
-    labels: ["Administración", "Obras Públicas", "Desarrollo Urbano",
-      "Registro Civil", "Mesa de Partes"],
+    labels: Object.keys(conteoAreas),
     datasets: [{
       label: "Trámites registrados",
-      data: [
-        tramites.filter(t => t.area === "Administración").length,
-        tramites.filter(t => t.area === "Obras Públicas").length,
-        tramites.filter(t => t.area === "Desarrollo Urbano").length,
-        tramites.filter(t => t.area === "Registro Civil").length,
-        tramites.filter(t => t.area === "Mesa de Partes").length
-      ],
+      data: Object.values(conteoAreas),
       backgroundColor: "#2563EB",
       borderRadius: 7
     }]
@@ -180,8 +238,19 @@ function App() {
                     </div>
 
                     <div>
-                      <label>Correo electrónico</label>
-                      <input type="email" required
+                      <label>DNI</label>
+                      <input required inputMode="numeric" pattern="\d{8}" maxLength={8}
+                        title="8 dígitos"
+                        value={formulario.dni}
+                        onChange={e => setFormulario({
+                          ...formulario,
+                          dni: e.target.value.replace(/\D/g, "")
+                        })} />
+                    </div>
+
+                    <div>
+                      <label>Correo electrónico (opcional)</label>
+                      <input type="email"
                         value={formulario.correo}
                         onChange={e => setFormulario({
                           ...formulario,
@@ -190,54 +259,49 @@ function App() {
                     </div>
 
                     <div>
-                      <label>Tipo de trámite</label>
-                      <select required
-                        value={formulario.tipo}
+                      <label>Teléfono (opcional)</label>
+                      <input type="tel"
+                        value={formulario.telefono}
                         onChange={e => setFormulario({
                           ...formulario,
-                          tipo: e.target.value
-                        })}>
-                        <option value="">Seleccionar</option>
-                        <option>Licencia de funcionamiento</option>
-                        <option>Licencia de construcción</option>
-                        <option>Certificado de residencia</option>
-                        <option>Constancia municipal</option>
-                        <option>Solicitud administrativa</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label>Área responsable</label>
-                      <select required
-                        value={formulario.area}
-                        onChange={e => setFormulario({
-                          ...formulario,
-                          area: e.target.value
-                        })}>
-                        <option value="">Seleccionar</option>
-                        <option>Administración</option>
-                        <option>Obras Públicas</option>
-                        <option>Desarrollo Urbano</option>
-                        <option>Registro Civil</option>
-                        <option>Mesa de Partes</option>
-                      </select>
+                          telefono: e.target.value
+                        })} />
                     </div>
 
                     <div className="full-width">
-                      <label>Descripción</label>
-                      <textarea required
+                      <label>Documento PDF (opcional)</label>
+                      <input type="file" accept="application/pdf"
+                        onChange={e => setArchivo(e.target.files[0] || null)} />
+                    </div>
+
+                    <div className="full-width">
+                      <label>Descripción (obligatoria si no adjunta PDF)</label>
+                      <textarea
                         value={formulario.descripcion}
                         onChange={e => setFormulario({
                           ...formulario,
                           descripcion: e.target.value
                         })} />
+                      <small>El tipo de trámite y el área se asignan automáticamente.</small>
+                    </div>
+
+                    <div className="full-width">
+                      <label>
+                        <input type="checkbox" required
+                          checked={formulario.consentimiento}
+                          onChange={e => setFormulario({
+                            ...formulario,
+                            consentimiento: e.target.checked
+                          })} />
+                        {" "}Autorizo el tratamiento de mis datos personales (Ley 29733)
+                      </label>
                     </div>
 
                   </div>
 
                   <div className="form-actions">
-                    <button type="submit" className="primary-btn">
-                      Guardar trámite
+                    <button type="submit" className="primary-btn" disabled={guardando}>
+                      {guardando ? "Guardando..." : "Guardar trámite"}
                     </button>
 
                     <button type="button" className="secondary-btn"
@@ -278,7 +342,7 @@ function App() {
                     {filtrados.length === 0 ? (
                       <tr>
                         <td colSpan="6" className="empty">
-                          No existen trámites registrados.
+                          {cargando ? "Cargando trámites..." : "No existen trámites registrados."}
                         </td>
                       </tr>
                     ) : filtrados.map(t => (
@@ -385,7 +449,7 @@ function App() {
               <Stat titulo="Total de trámites" valor={tramites.length} icono={<FileText />} />
               <Stat titulo="Pendientes" valor={pendientes} icono={<Clock />} />
               <Stat titulo="Finalizados" valor={finalizados} icono={<CheckCircle />} />
-              <Stat titulo="Prioridad alta" valor="--" icono={<AlertTriangle />} />
+              <Stat titulo="Prioridad alta" valor={prioridadAlta} icono={<AlertTriangle />} />
             </div>
 
             <div className="dashboard-grid">
@@ -527,6 +591,13 @@ function App() {
         </header>
 
         <div className="content">
+          {error && (
+            <div className="panel" role="alert" style={{ borderLeft: "4px solid #DC2626" }}>
+              <strong>{error}</strong>
+              <p>Verifique que el backend (npm.cmd start en backend/) y MySQL de XAMPP estén en ejecución.</p>
+              <button className="secondary-btn" onClick={cargarTramites}>Reintentar</button>
+            </div>
+          )}
           {renderContenido()}
         </div>
 

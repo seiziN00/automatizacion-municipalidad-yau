@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "backend",
   "version": "1.0.0",
   "description": "Backend Express - gestion de tramites Municipalidad Provincial de Yau",
@@ -6,7 +6,8 @@
   "type": "commonjs",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "node --watch src/server.js"
+    "dev": "node --watch src/server.js",
+    "db:seed": "node scripts/seed.js"
   },
   "dependencies": {
     "cors": "^2.8.6",
@@ -15,6 +16,7 @@
     "express-rate-limit": "^8.7.5",
     "helmet": "^8.3.0",
     "multer": "^2.5.0",
+    "mysql2": "^3.25.0",
     "nodemailer": "^10.6.1",
     "socket.io": "^4.8.4"
   }

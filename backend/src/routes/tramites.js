@@ -4,6 +4,9 @@ const path = require("path");
 const express = require("express");
 const multer = require("multer");
 const db = require("../db");
+const repo = require("../repositories/tramites");
+const notificaciones = require("../repositories/notificaciones");
+const { ESTADOS_API } = require("../catalogo");
 const ml = require("../services/mlClient");
 const notifier = require("../services/notifier");
 const { maxPdfMb } = require("../config");
@@ -18,34 +21,13 @@ const upload = multer({
     file.mimetype === "application/pdf" ? cb(null, true) : cb(Object.assign(new Error("Solo se aceptan PDF"), { status: 400 })),
 });
 
-const ESTADOS = ["registrado", "en_revision", "observado", "aprobado", "rechazado", "finalizado"];
-const TRANSICIONES = {
-  registrado: ["en_revision", "observado", "rechazado"],
-  en_revision: ["observado", "aprobado", "rechazado"],
-  observado: ["en_revision", "rechazado"],
-  aprobado: ["finalizado"],
-  rechazado: [],
-  finalizado: [],
-};
-
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
-
-function generarCodigo(state) {
-  const year = new Date().getFullYear();
-  const n = state.tramites.filter((t) => t.codigo.includes(`-${year}-`)).length + 1;
-  return `EXP-${year}-${String(n).padStart(6, "0")}`;
-}
-
-function addDays(date, days) {
-  const d = new Date(date);
-  d.setDate(d.getDate() + days);
-  return d.toISOString();
-}
 
 // Datos personales mínimos en vistas de listado (minimización - Ley 29733)
 function vistaListado(t) {
   return {
     ...t,
+    expedienteId: undefined,
     ciudadano: { nombre: t.ciudadano.nombre, dni: `****${t.ciudadano.dni.slice(-4)}` },
     archivo: t.archivo ? { nombre: t.archivo.nombre, paginas: t.archivo.paginas } : null,
   };
@@ -65,6 +47,9 @@ function validarCiudadano(body) {
   return { nombre: String(nombre).trim(), dni, correo: correo || null, telefono: telefono || null };
 }
 
+// Respuesta completa: igual que antes, sin el id interno de BD.
+const vistaDetalle = ({ expedienteId, ...t }) => t;
+
 /** POST /api/tramites  (multipart: archivo PDF + datos del ciudadano) */
 router.post(
   "/",
@@ -79,112 +64,109 @@ router.post(
       ? await ml.classifyPdf(req.file.buffer, req.file.originalname)
       : await ml.classifyText(req.body.descripcion);
 
-    const state = db.load();
     const id = crypto.randomUUID();
-    const ahora = new Date().toISOString();
     let archivo = null;
-
+    let rutaArchivo = null;
     if (req.file) {
       fs.mkdirSync(UPLOAD_DIR, { recursive: true });
       const fileName = `${id}.pdf`;
-      fs.writeFileSync(path.join(UPLOAD_DIR, fileName), req.file.buffer);
-      archivo = { nombre: req.file.originalname, ruta: fileName, paginas: clasificacion.paginas, bytes: req.file.size };
+      rutaArchivo = path.join(UPLOAD_DIR, fileName);
+      fs.writeFileSync(rutaArchivo, req.file.buffer);
+      archivo = {
+        nombre: req.file.originalname,
+        ruta: fileName,
+        bytes: req.file.size,
+        sha256: crypto.createHash("sha256").update(req.file.buffer).digest(),
+      };
     }
 
-    const tramite = {
-      id,
-      codigo: generarCodigo(state),
-      ciudadano,
-      descripcion: req.body.descripcion || clasificacion.extracto || "",
-      archivo,
-      categoria: clasificacion.categoria,
-      confianza: clasificacion.confianza,
-      alternativas: clasificacion.alternativas,
-      areaDestino: clasificacion.area_destino,
-      prioridad: clasificacion.prioridad,
-      requiereRevisionManual: clasificacion.requiere_revision_manual,
-      palabrasClave: clasificacion.palabras_clave,
-      estado: "registrado",
-      fechaRegistro: ahora,
-      fechaLimite: addDays(ahora, clasificacion.plazo_dias),
-      historial: [{ estado: "registrado", fecha: ahora, comentario: "Registro y clasificación automática" }],
-    };
+    let resultado;
+    try {
+      resultado = await repo.crear({
+        uuid: id,
+        ciudadano,
+        descripcion: req.body.descripcion || clasificacion.extracto || "",
+        clasificacion,
+        archivo,
+      });
+    } catch (err) {
+      // La transacción se revirtió: no dejar el PDF huérfano.
+      if (rutaArchivo) fs.rmSync(rutaArchivo, { force: true });
+      throw err;
+    }
+    const { tramite, movimientoId } = resultado;
 
-    state.tramites.push(tramite);
-    db.save();
-    db.audit("crear_tramite", { tramiteId: id, categoria: tramite.categoria });
-
-    await notifier.notify(tramite);
+    await notifier.notify(tramite, movimientoId).catch((err) => console.error("Error notificando:", err.message));
     if (tramite.prioridad.nivel === "alta") {
       notifier.alertStaff("tramite_critico", { id, codigo: tramite.codigo, area: tramite.areaDestino, puntaje: tramite.prioridad.puntaje });
     }
 
-    res.status(201).json(tramite);
+    res.status(201).json(vistaDetalle(tramite));
   })
 );
 
 /** GET /api/tramites?estado=&categoria=&prioridad=&q=  — ordenados por prioridad */
-router.get("/", (req, res) => {
-  const { estado, categoria, prioridad, area, q } = req.query;
-  let list = db.load().tramites;
-  if (estado) list = list.filter((t) => t.estado === estado);
-  if (categoria) list = list.filter((t) => t.categoria === categoria);
-  if (prioridad) list = list.filter((t) => t.prioridad.nivel === prioridad);
-  if (area) list = list.filter((t) => t.areaDestino === area);
-  if (q) {
-    const s = String(q).toLowerCase();
-    list = list.filter((t) => t.codigo.toLowerCase().includes(s) || t.ciudadano.nombre.toLowerCase().includes(s));
-  }
-  const ahora = Date.now();
-  const sorted = [...list]
-    .map((t) => ({ ...t, vencido: !["finalizado", "rechazado"].includes(t.estado) && Date.parse(t.fechaLimite) < ahora }))
-    .sort((a, b) => b.vencido - a.vencido || b.prioridad.puntaje - a.prioridad.puntaje || a.fechaRegistro.localeCompare(b.fechaRegistro));
-  res.json(sorted.map(vistaListado));
-});
+router.get(
+  "/",
+  wrap(async (req, res) => {
+    const { estado, categoria, prioridad, area, q } = req.query;
+    const list = await repo.buscar({ estado, categoria, prioridad, area, q });
+    const ahora = Date.now();
+    const sorted = list
+      .map((t) => ({ ...t, vencido: !["finalizado", "rechazado"].includes(t.estado) && Date.parse(t.fechaLimite) < ahora }))
+      .sort((a, b) => b.vencido - a.vencido || b.prioridad.puntaje - a.prioridad.puntaje || a.fechaRegistro.localeCompare(b.fechaRegistro));
+    res.json(sorted.map(vistaListado));
+  })
+);
 
 /** GET /api/tramites/consulta?codigo=&dni=  — consulta pública del ciudadano */
-router.get("/consulta", (req, res) => {
-  const { codigo, dni } = req.query;
-  const t = db.load().tramites.find((x) => x.codigo === codigo && x.ciudadano.dni === dni);
-  if (!t) return res.status(404).json({ error: "Trámite no encontrado" });
-  const notificaciones = db.load().notificaciones.filter((n) => n.tramiteId === t.id);
-  res.json({
-    codigo: t.codigo, estado: t.estado, categoria: t.categoria, areaDestino: t.areaDestino,
-    fechaRegistro: t.fechaRegistro, fechaLimite: t.fechaLimite, historial: t.historial, notificaciones,
-  });
-});
+router.get(
+  "/consulta",
+  wrap(async (req, res) => {
+    const { codigo, dni } = req.query;
+    const t = codigo && dni ? await repo.porCodigoYDni(String(codigo), String(dni)) : null;
+    if (!t) return res.status(404).json({ error: "Trámite no encontrado" });
+    const notifs = await notificaciones.listar({ tramiteId: t.id });
+    res.json({
+      codigo: t.codigo, estado: t.estado, categoria: t.categoria, areaDestino: t.areaDestino,
+      fechaRegistro: t.fechaRegistro, fechaLimite: t.fechaLimite, historial: t.historial,
+      notificaciones: notifs.reverse(),
+    });
+  })
+);
 
-router.get("/:id", (req, res) => {
-  const t = db.load().tramites.find((x) => x.id === req.params.id);
-  if (!t) return res.status(404).json({ error: "Trámite no encontrado" });
-  res.json(t);
-});
+router.get(
+  "/:id",
+  wrap(async (req, res) => {
+    const t = await repo.porId(req.params.id);
+    if (!t) return res.status(404).json({ error: "Trámite no encontrado" });
+    res.json(vistaDetalle(t));
+  })
+);
 
-router.get("/:id/archivo", (req, res) => {
-  const t = db.load().tramites.find((x) => x.id === req.params.id);
-  if (!t?.archivo) return res.status(404).json({ error: "Archivo no encontrado" });
-  db.audit("ver_archivo", { tramiteId: t.id });
-  res.sendFile(path.join(UPLOAD_DIR, t.archivo.ruta));
-});
+router.get(
+  "/:id/archivo",
+  wrap(async (req, res) => {
+    const t = await repo.porId(req.params.id);
+    if (!t?.archivo) return res.status(404).json({ error: "Archivo no encontrado" });
+    await db.audit("ver_archivo", { expedienteId: t.expedienteId, tramiteId: t.id });
+    res.sendFile(path.join(UPLOAD_DIR, path.basename(t.archivo.ruta)));
+  })
+);
 
 /** PATCH /api/tramites/:id/estado  { estado, comentario } */
 router.patch(
   "/:id/estado",
   wrap(async (req, res) => {
-    const { estado, comentario = "" } = req.body;
-    const state = db.load();
-    const t = state.tramites.find((x) => x.id === req.params.id);
-    if (!t) return res.status(404).json({ error: "Trámite no encontrado" });
-    if (!ESTADOS.includes(estado)) return res.status(400).json({ error: `Estado inválido. Use: ${ESTADOS.join(", ")}` });
-    if (!TRANSICIONES[t.estado].includes(estado)) {
-      return res.status(409).json({ error: `No se puede pasar de '${t.estado}' a '${estado}'` });
+    const { estado, comentario = "" } = req.body || {};
+    if (!ESTADOS_API.includes(estado)) {
+      return res.status(400).json({ error: `Estado inválido. Use: ${ESTADOS_API.join(", ")}` });
     }
-    t.estado = estado;
-    t.historial.push({ estado, fecha: new Date().toISOString(), comentario });
-    db.save();
-    db.audit("cambiar_estado", { tramiteId: t.id, estado });
-    const notificacion = await notifier.notify(t, comentario);
-    res.json({ tramite: t, notificacion });
+    const { tramite, movimientoId } = await repo.cambiarEstado(req.params.id, estado, String(comentario).slice(0, 1000));
+    const notificacion = await notifier
+      .notify(tramite, movimientoId)
+      .catch((err) => (console.error("Error notificando:", err.message), null));
+    res.json({ tramite: vistaDetalle(tramite), notificacion });
   })
 );
 
@@ -192,23 +174,21 @@ router.patch(
 router.patch(
   "/:id/clasificacion",
   wrap(async (req, res) => {
-    const { categoria, prioridad } = req.body;
-    const state = db.load();
-    const t = state.tramites.find((x) => x.id === req.params.id);
+    const { categoria, prioridad } = req.body || {};
+    const t = await repo.porId(req.params.id);
     if (!t) return res.status(404).json({ error: "Trámite no encontrado" });
+    if (prioridad && !["alta", "media", "baja"].includes(prioridad)) {
+      return res.status(400).json({ error: "Prioridad inválida. Use: alta, media, baja" });
+    }
     const cats = await ml.categories();
     const cat = cats.find((c) => c.id === categoria);
     if (!cat) return res.status(400).json({ error: "Categoría inválida" });
 
     await ml.feedback({ texto: t.descripcion, categoria, prioridad: prioridad || t.prioridad.nivel });
-    t.categoria = categoria;
-    t.areaDestino = cat.area;
-    if (prioridad) t.prioridad = { ...t.prioridad, nivel: prioridad, motivos: [...t.prioridad.motivos, "Ajuste manual"] };
-    t.requiereRevisionManual = false;
-    db.save();
-    db.audit("corregir_clasificacion", { tramiteId: t.id, categoria, prioridad });
-    res.json(t);
+    const actualizado = await repo.corregirClasificacion(t.id, { categoria, area: cat.area, prioridad });
+    res.json(vistaDetalle(actualizado));
   })
 );
 
 module.exports = router;
+

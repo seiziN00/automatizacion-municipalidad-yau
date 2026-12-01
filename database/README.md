@@ -8,6 +8,18 @@ mysql -u root -p --default-character-set=utf8mb4 -e "SOURCE database/schema.sql"
 
 El script carga catálogos iniciales. Antes de registrar un expediente, configura el área, el tipo de trámite, su versión, las etapas, la etapa inicial y los saltos permitidos. Cuando el flujo esté listo, publica la versión asignando `publicada_en`. Las conexiones de la aplicación deben usar UTC para los campos de fecha y hora.
 
+### Backend Express (XAMPP)
+
+Después de `schema.sql`, desde `backend/` (con `backend/.env` basado en `.env.example`: `DB_HOST=127.0.0.1`, `DB_PORT=3306`, `DB_NAME=municipalidad_yau`, `DB_USER=root`, `DB_PASSWORD=`):
+
+```powershell
+npm.cmd install
+npm.cmd run db:seed   # idempotente: puede repetirse
+npm.cmd start
+```
+
+`db:seed` ejecuta [backend_extension.sql](backend_extension.sql), que agrega con `CREATE TABLE IF NOT EXISTS` las tablas `ciudadanos`, `clasificaciones_expediente`, `contactos_expediente` (contacto declarado en cada solicitud), `secuencias_expediente` y `auditoria`. Los expedientes sin filas en estas tablas (por ejemplo, de ventanilla) siguen visibles en la API; su `id` público es el código del expediente. Luego inserta o actualiza los catálogos definidos en `backend/src/catalogo.js`: estados, áreas, tipos de trámite (uno por categoría del clasificador más `general`), la versión 1 con sus etapas, etapa inicial y transiciones, la versión del modelo y el usuario técnico `sistema@muniyau.gob.pe`. Publica la versión 1 solo si todavía no estaba publicada. Las versiones ya publicadas no se modifican: si difieren de `catalogo.js`, el seed se detiene con un error, y el cambio de flujo debe publicarse como una versión nueva.
+
 ## Por qué existe cada grupo de tablas
 
 | Grupo | Diseño |
