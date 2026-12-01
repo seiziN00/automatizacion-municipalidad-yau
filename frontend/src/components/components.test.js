@@ -4,9 +4,20 @@ import DataTable from "./common/DataTable";
 import StatusBadge from "./common/StatusBadge";
 import PriorityBadge from "./common/PriorityBadge";
 import TramiteForm from "./tramites/TramiteForm";
+import ClasificacionResultado from "./tramites/ClasificacionResultado";
 import { ToastProvider } from "../context/ToastContext";
 
 const columnas = [{ titulo: "NOMBRE", render: (f) => f.nombre }];
+
+test("ClasificacionResultado distingue un PDF digital de una respuesta sin PDF", () => {
+  const resultado = { categoria: "licencia_funcionamiento", prioridad: { nivel: "baja" } };
+  const { rerender } = render(<ClasificacionResultado resultado={resultado} />);
+  expect(screen.queryByText("Páginas con OCR")).not.toBeInTheDocument();
+
+  rerender(<ClasificacionResultado resultado={{ ...resultado, paginas: 2, paginas_ocr: 0 }} />);
+  expect(screen.getByText("Páginas del PDF").nextElementSibling).toHaveTextContent("2");
+  expect(screen.getByText("Páginas con OCR").nextElementSibling).toHaveTextContent("0");
+});
 
 test("DataTable muestra mensaje vacío", () => {
   render(<DataTable columnas={columnas} filas={[]} vacio="Nada aquí" />);
