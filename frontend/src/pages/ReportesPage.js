@@ -2,11 +2,6 @@ import React from "react";
 import { FileText, Clock, Timer, AlertTriangle, SearchCheck, Hourglass, Download, Printer } from "lucide-react";
 import { descargarCSV } from "../utils/exportar";
 
-const COLUMNAS_CUELLOS_CSV = [
-  { titulo: "Área", valor: (a) => a.area },
-  { titulo: "Pendientes", valor: (a) => a.pendientes },
-  { titulo: "Vencidos", valor: (a) => a.vencidos }
-];
 import PageHeader from "../components/common/PageHeader";
 import Stat from "../components/common/Stat";
 import DataTable from "../components/common/DataTable";
@@ -14,6 +9,12 @@ import AreaChart from "../components/charts/AreaChart";
 import { useAsync } from "../hooks/useAsync";
 import { obtenerEstadisticas } from "../api/misc";
 import { etiqueta } from "../utils/tramites";
+
+const COLUMNAS_CUELLOS_CSV = [
+  { titulo: "Área", valor: (a) => a.area },
+  { titulo: "Pendientes", valor: (a) => a.pendientes },
+  { titulo: "Vencidos", valor: (a) => a.vencidos }
+];
 
 const COLUMNAS_CUELLOS = [
   { titulo: "ÁREA", render: (a) => a.area },

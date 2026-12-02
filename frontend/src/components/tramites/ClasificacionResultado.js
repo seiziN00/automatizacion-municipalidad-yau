@@ -25,6 +25,8 @@ function ClasificacionResultado({ resultado, titulo }) {
         <dt>Categoría</dt><dd>{etiqueta(resultado.categoria)}</dd>
         <dt>Área destino</dt><dd>{area}</dd>
         <dt>Confianza</dt><dd>{porcentaje(resultado.confianza)}</dd>
+        {resultado.paginas != null && (<><dt>Páginas del PDF</dt><dd>{resultado.paginas}</dd></>)}
+        {resultado.paginas_ocr != null && (<><dt>Páginas con OCR</dt><dd>{resultado.paginas_ocr}</dd></>)}
         <dt>Prioridad</dt>
         <dd><PriorityBadge nivel={resultado.prioridad?.nivel} puntaje={resultado.prioridad?.puntaje} /></dd>
       </dl>

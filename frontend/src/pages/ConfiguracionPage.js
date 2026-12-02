@@ -8,8 +8,24 @@ import { useAsync } from "../hooks/useAsync";
 import { useToast } from "../context/ToastContext";
 import { useAuth, nombreCompleto } from "../context/AuthContext";
 import * as api from "../api/auth";
+import { saludAPI } from "../api/misc";
+import { saludML } from "../api/ml";
 
 const ROL = { ADMIN: "Administrador", OPERADOR: "Operador" };
+
+function EstadoServicios() {
+  const bd = useAsync(saludAPI);
+  const ml = useAsync(saludML);
+  return (
+    <>
+      <h3>Estado de los servicios</h3>
+      <p role="status">Base de datos: {bd.cargando ? "Comprobando…" : !bd.error && bd.data?.db === "ok" ? "Conectada" : "No disponible"}</p>
+      <p role="status">Machine Learning: {ml.cargando ? "Comprobando…" : ml.error ? "No disponible" : ml.data?.modelo_cargado ? "Modelo cargado" : "Modelo sin cargar"}</p>
+      <button className="secondary-btn" disabled={bd.cargando || ml.cargando}
+        onClick={() => { bd.recargar(); ml.recargar(); }}>Comprobar de nuevo</button>
+    </>
+  );
+}
 
 function ConfiguracionPage() {
   const toast = useToast();
@@ -137,7 +153,7 @@ function ConfiguracionPage() {
       </PageHeader>
 
       <div className="tabs" role="tablist">
-        {[["usuarios", "Usuarios"], ["areas", "Áreas"]].map(([k, v]) => (
+        {[["usuarios", "Usuarios"], ["areas", "Áreas"], ["servicios", "Servicios"]].map(([k, v]) => (
           <button key={k} role="tab" aria-selected={pestana === k}
             className={`tab ${pestana === k ? "active" : ""}`} onClick={() => setPestana(k)}>
             {v}
@@ -152,14 +168,14 @@ function ConfiguracionPage() {
             <DataTable columnas={columnasUsuarios} filas={usuarios.data || []} cargando={usuarios.cargando}
               vacio="No hay usuarios del personal." />
           </>
-        ) : (
+        ) : pestana === "areas" ? (
           <>
             {areas.error && <div className="callout warn">{areas.error}</div>}
             <p className="muted small">El clasificador deriva los trámites a estas áreas. Desactivar un área no afecta a los trámites existentes.</p>
             <DataTable columnas={columnasAreas} filas={areas.data || []} cargando={areas.cargando}
               getKey={(a) => a.codigo} vacio="No hay áreas." />
           </>
-        )}
+        ) : <EstadoServicios />}
       </div>
 
       <Drawer abierto={editando !== undefined}
