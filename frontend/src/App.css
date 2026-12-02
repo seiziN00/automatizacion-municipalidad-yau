@@ -443,6 +443,14 @@ tr.row-danger td:first-child { box-shadow: inset 3px 0 0 #dc2626; }
   font-weight: bold;
 }
 
+.form-grid .dni-lookup {
+  flex-direction: row;
+  align-items: stretch;
+}
+
+.dni-lookup input { min-width: 0; }
+.dni-lookup button { flex-shrink: 0; white-space: nowrap; }
+
 .form-grid input,
 .form-grid select,
 .form-grid textarea {
